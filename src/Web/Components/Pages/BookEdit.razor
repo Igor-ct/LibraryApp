@@ -1,0 +1,226 @@
+﻿@page "/books/new"
+@page "/books/{Id}"
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Reflection
+@inject BooksApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>@(IsNew ? "Новий примірник" : "Редагування")</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0 fw-semibold">@(IsNew ? "Новий примірник" : $"Редагування примірника {Id}")</h1>
+    <div class="d-flex gap-2">
+        @if (!IsNew && !string.IsNullOrWhiteSpace(originalIsbn))
+        {
+            <a class="btn btn-outline-primary btn-sm" href="@($"/editions/{Uri.EscapeDataString(originalIsbn)}")">Редагувати видання</a>
+        }
+        <a class="btn btn-outline-secondary btn-sm" href="/books">← До каталогу</a>
+    </div>
+</div>
+
+@if (loadError is not null)
+{
+    <div class="alert alert-danger d-flex justify-content-between align-items-center">
+        <span>@loadError</span>
+        <a class="btn btn-sm btn-outline-danger" href="/books">Повернутися до списку</a>
+    </div>
+}
+else if (editContext is null)
+{
+    <div class="d-flex align-items-center gap-2 py-4 text-secondary">
+        <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+        <span>Завантаження…</span>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm" style="max-width: 600px;">
+        <div class="card-body p-4">
+            <EditForm EditContext="editContext" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+
+                @if (formError is not null)
+                {
+                    <div class="alert alert-danger">@formError</div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label fw-medium" for="isbn">ISBN</label>
+                    <InputText id="isbn" class="form-control font-monospace" @bind-Value="model.Isbn" />
+                    <ValidationMessage For="() => model.Isbn" class="text-danger small mt-1" />
+                    @if (!IsNew)
+                    {
+                        <div class="form-text d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1">
+                            <span>Для переносу на існуючий ISBN очистіть поля видання; для нового ISBN — заповніть їх.</span>
+                            <button type="button" class="btn btn-link btn-sm p-0" @onclick="ClearEditionFields">Очистити поля видання</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-medium" for="title">Назва</label>
+                    <InputText id="title" class="form-control" @bind-Value="model.Title" />
+                    <ValidationMessage For="() => model.Title" class="text-danger small mt-1" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-medium" for="author">Автор</label>
+                    <InputText id="author" class="form-control" @bind-Value="model.Author" />
+                    <ValidationMessage For="() => model.Author" class="text-danger small mt-1" />
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="@(IsNew ? "col-sm-6" : "col-12")">
+                        <label class="form-label fw-medium" for="year">Рік видання</label>
+                        <InputNumber id="year" class="form-control" @bind-Value="model.Year" />
+                        <ValidationMessage For="() => model.Year" class="text-danger small mt-1" />
+                    </div>
+
+                    @if (IsNew)
+                    {
+                        <div class="col-sm-6">
+                            <label class="form-label fw-medium" for="count">Кількість примірників</label>
+                            <InputNumber id="count" class="form-control" min="1" max="100" @bind-Value="count" />
+                            <div class="form-text">Від 1 до 100 за раз</div>
+                        </div>
+                    }
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary px-4" type="submit" disabled="@saving">
+                        @(saving ? "Збереження…" : IsNew && count > 1 ? $"Створити ({count})" : "Зберегти")
+                    </button>
+                    <a class="btn btn-outline-secondary" href="/books">Скасувати</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private BookModel model = new();
+    private string? originalIsbn;
+    private EditContext? editContext;
+    private ValidationMessageStore? messages;
+    private CancellationTokenSource? loadCts;
+    private string? loadError;
+    private string? formError;
+    private bool saving;
+    private int count = 1;
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = null;
+        loadError = formError = null;
+        originalIsbn = null;
+        count = 1;
+
+        if (IsNew)
+        {
+            Attach(new BookModel { Year = DateTime.Now.Year });
+            return;
+        }
+
+        editContext = null;
+        var cts = loadCts = new CancellationTokenSource();
+        var token = cts.Token;
+
+        try
+        {
+            var response = await Api.FindAsync(Id!, token);
+            if (token.IsCancellationRequested) return;
+
+            if (response.Ok && response.Value is not null)
+            {
+                originalIsbn = response.Value.Isbn;
+                Attach(BookModel.From(response.Value));
+            }
+            else loadError = response.NotFound ? $"Примірника {Id} не знайдено." : response.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void ClearEditionFields()
+    {
+        model.Title = null;
+        model.Author = null;
+        model.Year = null;
+        messages?.Clear();
+        editContext?.NotifyValidationStateChanged();
+    }
+
+    private void Attach(BookModel value)
+    {
+        model = value;
+        editContext = new EditContext(model);
+
+        var store = new ValidationMessageStore(editContext);
+        messages = store;
+        editContext.OnValidationRequested += (_, _) => store.Clear();
+        editContext.OnFieldChanged += (_, e) => store.Clear(e.FieldIdentifier);
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        formError = null;
+
+        var response = IsNew
+            ? (count > 1 ? await Api.CreateBatchAsync(model, count) : await Api.CreateAsync(model))
+            : await Api.UpdateAsync(model);
+
+        saving = false;
+
+        if (response.Ok)
+        {
+            Nav.NavigateTo("/books");
+            return;
+        }
+
+        if (response.NotFound)
+        {
+            loadError = response.Message;
+            editContext = null;
+            return;
+        }
+
+        formError = response.Message;
+        ShowServerErrors(response.Errors);
+    }
+
+    private void ShowServerErrors(Dictionary<string, string[]>? errors)
+    {
+        if (errors is null) return;
+
+        var unmatched = new List<string>();
+        foreach (var (key, texts) in errors)
+        {
+            var property = typeof(BookModel).GetProperty(key,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+
+            foreach (var text in texts)
+            {
+                if (property is not null) messages!.Add(editContext!.Field(property.Name), text);
+                else unmatched.Add(text);
+            }
+        }
+
+        if (unmatched.Count > 0) formError += " " + string.Join(" ", unmatched);
+        editContext!.NotifyValidationStateChanged();
+    }
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+    }
+}

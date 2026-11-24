@@ -100,15 +100,33 @@ public sealed class EfLibraryStoreTests : IDisposable
     }
 
     [Fact]
-    public void Update_EditionData_AppliesToAllCopiesOfThatIsbn()
+    public void Update_SameIsbnDifferentData_ThrowsDomainException()
     {
         NewStore().Add(Copy("C-1"));
         NewStore().Add(Copy("C-2"));
 
-        NewStore().Update(Copy("C-1", title: "Нова назва"));
-
-        Assert.Equal("Нова назва", NewStore().GetById("C-2")!.Title);
+        Assert.Throws<DomainException>(() => NewStore().Update(Copy("C-1", title: "Нова назва")));
+        Assert.Equal("Кобзар", NewStore().GetById("C-2")!.Title);
     }
+
+    [Fact]
+    public void UpdateEdition_AppliesToAllCopiesOfThatIsbn()
+    {
+        NewStore().Add(Copy("C-1"));
+        NewStore().Add(Copy("C-2"));
+
+        var updated = NewStore().UpdateEdition("978-1", "Нова назва", "Новий автор", 1845);
+
+        Assert.True(updated);
+        Assert.Equal("Нова назва", NewStore().GetById("C-1")!.Title);
+        Assert.Equal("Нова назва", NewStore().GetById("C-2")!.Title);
+        Assert.Equal("Новий автор", NewStore().GetById("C-2")!.Author);
+        Assert.Equal(1845, NewStore().GetById("C-2")!.Year);
+    }
+
+    [Fact]
+    public void UpdateEdition_UnknownIsbn_ReturnsFalse() =>
+        Assert.False(NewStore().UpdateEdition("nope", "Назва", null, 2000));
 
     [Fact]
     public void Update_ToNewIsbn_MovesCopy_AndRemovesEmptyBook()

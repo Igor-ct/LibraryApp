@@ -1,0 +1,51 @@
+﻿@page "/"
+
+<PageTitle>Бібліотека — Головна</PageTitle>
+
+<div class="container-fluid px-0 py-2">
+    <div class="p-4 p-md-5 mb-4 bg-light border rounded-3">
+        <div class="col-lg-8">
+            <h1 class="display-6 fw-semibold mb-3">Система обліку бібліотечного фонду</h1>
+            <p class="lead text-secondary mb-4">
+                Вебклієнт для перегляду каталогу, реєстрації нових примірників, редагування записів та контролю видачі книг.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary px-4" href="/books">Перейти до каталогу</a>
+                <a class="btn btn-outline-secondary px-4" href="/books/new">Додати примірник</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title fw-semibold">Каталог і пошук</h5>
+                    <p class="card-text text-secondary small mb-0">
+                        Серверна пагінація, сортування за полями та швидкий пошук за назвою, автором або ISBN.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title fw-semibold">Облік видачі</h5>
+                    <p class="card-text text-secondary small mb-0">
+                        Миттєва зміна статусу примірника («Доступно» / «Видано») із синхронізацією через API.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title fw-semibold">Керування записами</h5>
+                    <p class="card-text text-secondary small mb-0">
+                        Створення, редагування та видалення примірників із клієнтською та серверною валідацією.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

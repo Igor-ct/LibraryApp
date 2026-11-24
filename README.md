@@ -4,7 +4,7 @@
 Предметна область: Бібліотека. Сутності: Book, BookCopy, Reader, Loan.
 Призначення: облік видач примірників книг читачам.
 
-Проєкти: `Core` (домен, сервіси, звіти), `Infrastructure` (EF Core + SQLite), `Api` (Minimal API), `Cli` (консольний застосунок), тести `Core.Tests`, `Infrastructure.Tests`, `Api.Tests`.
+Проєкти: `Core` (домен, сервіси, звіти), `Contracts` (спільні DTO для `Api` і `Web`), `Infrastructure` (EF Core + SQLite), `Api` (Minimal API), `Web` (Blazor-клієнт), `Cli` (консольний застосунок), тести `Core.Tests`, `Infrastructure.Tests`, `Api.Tests`, `Web.Tests`.
 
 ## Запуск
 
@@ -17,8 +17,11 @@ dotnet run --project src/Cli                              # звіт за зам
 dotnet run --project src/Cli -- import [файл.json]        # асинхронний імпорт
 dotnet run --project src/Cli -- export [файл.json] --file # експорт колекції в JSON
 
-# HTTP API
+# HTTP API (термінал 1)
 dotnet run --project src/Api --urls http://localhost:5080
+
+# Blazor Web (термінал 2, потребує запущеного Api)
+dotnet run --project src/Web --urls http://localhost:5090
 ```
 
 Прапорець `--file` у Cli вмикає файлове сховище. Без нього Cli працює з даними в пам'яті.
@@ -51,10 +54,17 @@ LibraryApp/
 │   │   ├── Reports/             # ReportService (LINQ-звіти)
 │   │   ├── Services/            # Бізнес-логіка (LendingService)
 │   │   └── Storage/             # InMemory, File, Caching, Synchronized, CatalogJson, StoreFactory
+│   ├── Contracts/
+│   │   ├── Contracts.csproj
+│   │   ├── BookResponse.cs
+│   │   ├── BookEditionResponse.cs
+│   │   ├── PagedResponse.cs
+│   │   ├── SaveBookRequest.cs
+│   │   ├── UpdateCopyRequest.cs
+│   │   └── UpdateEditionRequest.cs
 │   ├── Infrastructure/
 │   │   ├── Infrastructure.csproj
-│   │   ├── EfLibraryStore.cs    # Реалізація ILibraryStore на EF Core
-│   │   ├── Persistence/         # BookRow, CopyRow, AppDbContext
+│   │   ├── Persistence/         # BookRow, CopyRow, AppDbContext, EfLibraryStore
 │   │   └── Migrations/          # Міграції (комітяться в git)
 │   ├── Api/
 │   │   ├── Api.csproj
@@ -62,9 +72,16 @@ LibraryApp/
 │   │   ├── DomainExceptionHandler.cs
 │   │   ├── Api.http
 │   │   ├── appsettings.json
-│   │   ├── Contracts/           # BookResponse, SaveBookRequest, PagedResponse
 │   │   ├── Endpoints/           # BookEndpoints
-│   │   ├── Validation/          # SaveBookRequestValidator, ValidationFilter
+│   │   ├── Validation/          # SaveBookRequestValidator, UpdateCopyRequestValidator, UpdateEditionRequestValidator, ValidationFilter
+│   │   └── Properties/launchSettings.json
+│   ├── Web/
+│   │   ├── Web.csproj
+│   │   ├── Program.cs           # Реєстрація InteractiveServer та типізованого BooksApiClient
+│   │   ├── appsettings.json     # Api:BaseUrl
+│   │   ├── Contracts/           # BookModel, EditionModel, ApiResult
+│   │   ├── Services/            # BooksApiClient
+│   │   ├── Components/Pages/    # Books.razor, BookEdit.razor, Editions.razor, EditionEdit.razor
 │   │   └── Properties/launchSettings.json
 │   └── Cli/
 │       ├── Cli.csproj
@@ -75,7 +92,8 @@ LibraryApp/
 └── tests/
     ├── Core.Tests/
     ├── Infrastructure.Tests/
-    └── Api.Tests/
+    ├── Api.Tests/
+    └── Web.Tests/
 ```
 
 ### Залежності проекту
@@ -83,13 +101,15 @@ LibraryApp/
 ```
 Cli                  -> Core
 Api                  -> Infrastructure -> Core
-Api                  -> Core
+Api                  -> Core, Contracts
+Web                  -> Contracts
 Core.Tests           -> Core
 Infrastructure.Tests -> Infrastructure, Core
-Api.Tests            -> Api
+Api.Tests            -> Api, Contracts
+Web.Tests            -> Web, Contracts
 ```
 
-`Core` не залежить ні від EF Core, ні від ASP.NET Core.
+`Core` не залежить ні від EF Core, ні від ASP.NET Core. `Web` не посилається на `Infrastructure` і не має доступу до бази даних — уся взаємодія йде виключно через HTTP-контракт `Api`.
 
 ## Архітектура (Сервісний шар та сховища)
 
@@ -134,21 +154,30 @@ dotnet run --project src/Api --urls http://localhost:5080
 
 | Метод | Шлях | Тіло | Коди |
 |---|---|---|---|
-| GET | `/api/books?page=&pageSize=&search=&author=` | немає | 200, 400 |
+| GET | `/api/books?page=&pageSize=&search=&author=&sortBy=&desc=` | немає | 200, 400 |
 | GET | `/api/books/{id}` | немає | 200, 404 |
+| GET | `/api/books/editions?page=&pageSize=&search=&sortBy=&desc=` | немає | 200, 400 |
+| GET | `/api/books/editions/{isbn}` | немає | 200, 404 |
 | POST | `/api/books` | `SaveBookRequest` | 201 (+`Location`), 400, 409 |
-| PUT | `/api/books/{id}` | `SaveBookRequest` | 200, 400, 404, 409 |
+| POST | `/api/books/batch?count=` | `SaveBookRequest` | 201, 400, 409 |
+| PUT | `/api/books/{id}` | `UpdateCopyRequest` | 200, 400, 404, 409 |
+| PUT | `/api/books/editions/{isbn}` | `UpdateEditionRequest` | 200, 400, 404 |
 | DELETE | `/api/books/{id}` | немає | 204, 404 |
+| DELETE | `/api/books/isbn/{isbn}` | немає | 204, 404, 409 |
 | POST | `/api/books/{id}/issue` | немає | 200, 404, 409 |
 | POST | `/api/books/{id}/return` | немає | 200, 404, 409 |
 
 ### Контракт
 
-`SaveBookRequest` (вхід): `{ "isbn", "title", "author", "year" }`.
-`BookResponse` (вихід): `{ "id", "isbn", "title", "author", "year", "isIssued" }`.
-Список повертає `{ "items": [...], "total": N }`, де `total` це кількість після фільтрації.
+Усі DTO винесено у спільний проєкт `src/Contracts`:
+- `SaveBookRequest` (вхід `POST`): `{ "isbn", "title", "author", "year" }`.
+- `UpdateCopyRequest` (вхід `PUT /api/books/{id}`): `{ "isbn", "title?", "author?", "year?" }` — якщо передано лише `isbn`, примірник переноситься на існуюче видання; якщо `isbn` новий, потрібно заповнити `title` і `year`; змінювати дані вже існуючого видання через примірник заборонено (409).
+- `UpdateEditionRequest` (вхід `PUT /api/books/editions/{isbn}`): `{ "title", "author", "year" }` — оновлює дані видання для всіх його примірників.
+- `BookResponse` (вихід): `{ "id", "isbn", "title", "author", "year", "isIssued" }`.
+- `BookEditionResponse` (вихід): `{ "isbn", "title", "author", "year", "totalCopies", "availableCopies" }`.
+- Список повертає `PagedResponse<T>`: `{ "items": [...], "total": N }`, де `total` — кількість після фільтрації.
 
-Параметри списку: `page` (від 1, за замовчуванням 1), `pageSize` (1-100, за замовчуванням 20), `search` (назва, автор або ISBN), `author`.
+Параметри списку: `page` (від 1, за замовчуванням 1), `pageSize` (1-100, за замовчуванням 20), `search` (назва, автор або ISBN), `author`, `sortBy` (`id`, `isbn`, `title`, `author`, `year`, `status`; для видань: `isbn`, `title`, `author`, `year`, `copies`), `desc` (`true`/`false`).
 
 ### Помилки
 
@@ -191,6 +220,63 @@ curl -i -X POST http://localhost:5080/api/books/<id>/issue
 
 Готові запити для середовища розробки лежать у `src/Api/Api.http`.
 
+## Web (Blazor-клієнт)
+
+Браузерний інтерфейс, який працює виключно через HTTP-контракт `Api` без посилання на `Infrastructure` та без доступу до БД.
+
+### Обраний режим Blazor
+
+Використано **Blazor Web App у режимі Interactive Server** (`@rendermode InteractiveServer`).
+У цьому режимі весь C#-код компонентів і `BooksApiClient` (`HttpClient`) виконуються на сервері `Web`, а браузер отримує оновлення DOM та передає події інтерфейсу через постійне з'єднання SignalR.
+
+### Запуск двох процесів
+
+```bash
+# Термінал 1 — Api (http://localhost:5080)
+dotnet run --project src/Api --urls http://localhost:5080
+
+# Термінал 2 — Web (http://localhost:5090)
+dotnet run --project src/Web --urls http://localhost:5090
+```
+
+Порти зафіксовані у `src/Api/Properties/launchSettings.json` (`5080`) та `src/Web/Properties/launchSettings.json` (`5090`).
+
+### Конфігурація та CORS
+
+| Проєкт | Ключ конфігурації | Змінна середовища | За замовчуванням | Призначення |
+|---|---|---|---|---|
+| `Web` | `Api:BaseUrl` | `CROSSAPP_Api__BaseUrl` | `http://localhost:5080` | базова адреса `Api` для `AddHttpClient<BooksApiClient>` |
+| `Api` | `Cors:WebOrigin` | `CROSSAPP_Cors__WebOrigin` | `http://localhost:5090` | дозволений origin браузерного клієнта у CORS-політиці `"web"` |
+
+У `.razor` та `.cs` файлах `src/Web` немає жодної захардкодженої адреси `localhost`.
+
+**Чому CORS налаштовано в `Api`:** CORS — це механізм браузера, який блокує міжджерельні (`cross-origin`) HTTP-запити зі скриптів/WASM, якщо сервер не повернув відповідний `Access-Control-Allow-Origin`. У режимі `Interactive Server` запити `HttpClient` відбуваються між серверами (`Web` → `Api`), тому браузерний CORS до них не застосовується. Проте політика `AddCors("web")` + `UseCors("web")` (обов'язково до `MapBooks()`) налаштована, щоб те саме `Api` могло обслуговувати Blazor WebAssembly або будь-який інший браузерний клієнт з origin `http://localhost:5090`.
+
+### Сторінки та виклики API
+
+| Сторінка | Маршрут UI | Виклик Api | Коди відповіді |
+|---|---|---|---|
+| `Books.razor` | `/books` | `GET /api/books`, `POST /api/books/{id}/issue`, `POST /api/books/{id}/return`, `DELETE /api/books/{id}` | 200, 204, 400, 404, 409 |
+| `BookEdit.razor` | `/books/new`, `/books/{Id}` | `GET /api/books/{id}`, `POST /api/books`, `POST /api/books/batch`, `PUT /api/books/{id}` | 200, 201, 400, 404, 409 |
+| `Editions.razor` | `/editions` | `GET /api/books/editions`, `DELETE /api/books/isbn/{isbn}` | 200, 204, 400, 404, 409 |
+| `EditionEdit.razor` | `/editions/{Isbn}` | `GET /api/books/editions/{isbn}`, `PUT /api/books/editions/{isbn}` | 200, 400, 404 |
+
+### Спільний проєкт `src/Contracts` (плюси та мінуси)
+
+- **Плюси:** єдине джерело правди для DTO (`BookResponse`, `BookEditionResponse`, `SaveBookRequest`, `UpdateCopyRequest`, `UpdateEditionRequest`, `PagedResponse`), перевірка сумісності полів на етапі компіляції, відсутність дублювання та тихих помилок десеріалізації.
+- **Мінуси:** зв'язування циклів релізу `Api` і `Web` (зміна контракту вимагає синхронного оновлення обох), ризик випадково перенести серверні деталі на клієнт, непридатність для зовнішніх клієнтів на інших технологіях.
+
+### Додаткові можливості UI
+
+- Видалення примірників і видань із підтвердженням (`confirm`) та оновленням списку без повного перезавантаження сторінки.
+- Пошук, пагінація та сортування виконуються на боці `Api` через query-параметри (`search`, `sortBy`, `desc`, `page`, `pageSize`).
+- Скасування попередніх HTTP-запитів через `CancellationTokenSource` при швидкій навігації або зміні фільтрів (`IDisposable` на сторінках).
+- Обробка збоїв: недоступний `Api`, таймаут, `404` для неіснуючих записів, `400` із відображенням помилок біля відповідних полів форми, `409` із доменним повідомленням.
+
+### Скріншот
+
+> Додайте сюди скріншот сторінки `/books` (після створення запису) та скріншот помилки валідації перед здачею звіту.
+
 ## База даних (EF Core + SQLite)
 
 Api зберігає дані у SQLite (один файл, сервер не потрібен). `Core` не залежить від EF Core: залежності `Api → Infrastructure → Core`.
@@ -220,7 +306,8 @@ Api зберігає дані у SQLite (один файл, сервер не п
 
 - Дані видання (назва, автор, рік) зберігаються один раз на ISBN. Один ISBN це одне видання.
 - `POST` примірника з наявним ISBN і тими самими даними видання додає ще один примірник. З іншими даними дає 409.
-- `PUT` змінює дані видання для всіх примірників цього ISBN. Якщо в `PUT` змінити ISBN, примірник переходить до іншого видання, а видання без примірників видаляється.
+- `PUT /api/books/editions/{isbn}` змінює дані видання (назву, автора, рік) для всіх примірників цього ISBN.
+- `PUT /api/books/{id}` змінює прив'язку конкретного примірника: дозволяє перенести його на інший існуючий ISBN (у т.ч. передавши лише ISBN) або створити нове видання при заповненні даних; спроба змінити дані вже існуючого видання через примірник повертає 409. Порожнє видання без примірників видаляється автоматично.
 - Id примірників порівнюються з урахуванням регістру.
 
 ### Міграції
@@ -376,6 +463,7 @@ dotnet test
 dotnet test tests/Core.Tests
 dotnet test tests/Infrastructure.Tests
 dotnet test tests/Api.Tests
+dotnet test tests/Web.Tests
 ```
 
 Покриття коду:
@@ -457,7 +545,9 @@ dotnet test --list-tests
 | | `Add_SameIsbnDifferentData_ThrowsDomainException_AndStoresNothingNew` | той самий ISBN з іншими даними: `DomainException` |
 | | `Add_DuplicateId_ThrowsDomainException` | дублікат id примірника |
 | | `Update_IssuedState_IsPersisted` | стан видачі зберігається в БД |
-| | `Update_EditionData_AppliesToAllCopiesOfThatIsbn` | зміна назви торкається всіх примірників видання |
+| | `Update_SameIsbnDifferentData_ThrowsDomainException` | зміна даних існуючого видання через примірник дає `DomainException` |
+| | `UpdateEdition_AppliesToAllCopiesOfThatIsbn` | оновлення видання застосовується до всіх примірників цього ISBN |
+| | `UpdateEdition_UnknownIsbn_ReturnsFalse` | оновлення неіснуючого видання повертає `false` |
 | | `Update_ToNewIsbn_MovesCopy_AndRemovesEmptyBook` | зміна ISBN переносить примірник, порожнє видання видаляється |
 | | `Update_Unknown_ThrowsDomainException` | оновлення неіснуючого примірника |
 | | `Remove_LastCopy_RemovesBookRow` | видалення останнього примірника видаляє видання |
@@ -485,11 +575,48 @@ dotnet test --list-tests
 | | `Data_Survives_ApplicationRestart` | запис доступний після зупинки й повторного запуску застосунку |
 | | `Post_SameEditionTwice_CreatesTwoCopies` | два `POST` з тим самим виданням дають два примірники |
 | | `Post_SameIsbnDifferentEdition_Returns409` | той самий ISBN з іншою назвою дає 409 |
+| | `Cors_Preflight_FromWebOrigin_IsAllowed` | preflight-запит з дозволеного `WebOrigin` отримує `Access-Control-Allow-Origin` |
+| | `Cors_Preflight_FromOtherOrigin_IsNotAllowed` | preflight-запит зі стороннього origin не отримує заголовок CORS |
+| | `List_SortByTitle_SortsAscendingAndDescending` | сортування списку за назвою (зростання/спадання) |
+| | `List_SortByYear_OrdersNumerically` | числове сортування за роком |
+| | `List_UnknownSortBy_Returns400` | невідомий `sortBy` дає 400 |
+| | `PostBatch_ValidCount_CreatesMultipleCopiesWithDistinctIds` | пакетне створення `count` примірників із різними `Id` |
+| | `PostBatch_InvalidCount_Returns400_WithFieldError` (Theory, 3 набори) | некоректний `count` (0, -5, 101) дає 400 |
+| | `PostBatch_InvalidBody_Returns400_WithFieldErrors` | невалідне тіло в `/batch` дає 400 |
+| | `PostBatch_SameIsbnDifferentEdition_Returns409` | конфлікт видання в `/batch` дає 409 |
+| | `PutCopy_SameIsbnDifferentData_Returns409_WithExistingEditionDetails` | зміна даних поточного видання через `PUT /api/books/{id}` дає 409 із даними оригіналу |
+| | `PutCopy_ExistingIsbnDifferentData_Returns409` | перенесення на існуючий ISBN із чужими даними дає 409 |
+| | `PutCopy_IsbnOnly_ToExistingIsbn_ReassignsCopy` | передача лише існуючого ISBN переносить примірник |
+| | `PutCopy_IsbnOnly_ToUnknownIsbn_Returns400` | передача лише неіснуючого ISBN дає 400 |
+| | `PutEdition_UpdatesAllCopies_AndReturnsUpdatedEdition` | `PUT /api/books/editions/{isbn}` оновлює всі примірники |
+| | `PutEdition_UnknownIsbn_Returns404` | оновлення неіснуючого видання дає 404 |
+| | `GetEdition_ReturnsEdition_And404WhenUnknown` | `GET /api/books/editions/{isbn}` повертає 200 або 404 |
 | `ValidatorTests` | `ValidRequest_Passes` | коректний запит проходить |
 | | `AuthorIsOptional` | автор необов'язковий |
 | | `InvalidField_ReportsThatField` (Theory, 5 наборів) | кожне невалідне поле дає помилку саме для себе |
 | | `TooLongTitle_Fails` | назва понад 200 символів |
 | | `MultipleErrors_AreAllReported` | кілька помилок повертаються разом |
+
+### Web.Tests (xUnit, тестування `BooksApiClient` із підставним `HttpMessageHandler`)
+
+Тести перевіряють роботу HTTP-клієнта без запуску реального `Api`.
+
+| Файл | Тест | Що перевіряє |
+|---|---|---|
+| `BooksApiClientTests` | `ListAsync_ParsesItemsAndTotal_AndSendsQuery` | десеріалізація `PagedResponse`, передача `page`, `pageSize`, `search` |
+| | `FindAsync_NotFound_SetsNotFoundFlag` | 404 встановлює `NotFound = true` |
+| | `CreateAsync_Success_ReturnsCreatedBook_AndSendsOnlyContractFields` | 201 повертає `BookResponse`, у тілі лише поля контракту |
+| | `CreateAsync_BadRequest_ReturnsFieldErrors` | 400 розбирає словник `Errors` |
+| | `UpdateAsync_Conflict_ShowsServerDetail` | 409 повертає `detail` від сервера |
+| | `DeleteAsync_NoContent_IsOk` | 204 повертає `Ok = true` |
+| | `ServerError_ReturnsStatusInMessage` | 500 формує зрозуміле повідомлення зі статусом |
+| | `ApiUnavailable_ReturnsFriendlyMessage_NotException` | `HttpRequestException` перетворюється на повідомлення про недоступний API |
+| | `ListAsync_SendsSortParameters` | передача `sortBy` та `desc` у query string |
+| | `ListAsync_CancelledByCaller_ThrowsOperationCanceled` | скасування через `CancellationToken` прокидає `OperationCanceledException` |
+| | `ListAsync_HttpClientTimeout_ReturnsFriendlyMessage` | таймаут `HttpClient` повертає зрозуміле повідомлення |
+| | `CreateAsync_SendsRequestShapeFromSharedContract` | пробіли в `Author` нормалізуються в `null` |
+| | `UpdateAsync_IsbnOnly_SendsNullMetadata` | перенесення за ISBN надсилає `null` у полях видання |
+| | `UpdateEditionAsync_SendsPutToEditionsEndpoint` | `PUT` на `/api/books/editions/{isbn}` і розбір відповіді |
 
 ## Інваріанти доменної моделі
 

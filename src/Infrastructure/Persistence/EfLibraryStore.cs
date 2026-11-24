@@ -17,8 +17,11 @@ public sealed class EfLibraryStore(AppDbContext db) : ILibraryStore
     private static bool SameEdition(BookRow b, BookCopy c) =>
         b.Title == c.Title && b.Author == c.Author && b.Year == c.Year;
 
-    private static DomainException EditionConflict(BookRow b) =>
-        new($"ISBN {b.Isbn} уже зареєстровано для видання «{b.Title}» ({b.Year}). Дані видання мають збігатися.");
+    private static DomainException EditionConflict(BookRow b)
+    {
+        var authorPart = string.IsNullOrWhiteSpace(b.Author) ? "" : $", автор: {b.Author}";
+        return new($"Видання з ISBN {b.Isbn} уже існує («{b.Title}»{authorPart}, {b.Year}). Змінювати дані існуючого видання через примірник не можна.");
+    }
 
     private IQueryable<CopyRow> ReadQuery => db.Copies.AsNoTracking().Include(c => c.Book);
 
@@ -61,9 +64,8 @@ public sealed class EfLibraryStore(AppDbContext db) : ILibraryStore
 
         if (row.Book.Isbn == item.Isbn)
         {
-            row.Book.Title = item.Title;
-            row.Book.Author = item.Author;
-            row.Book.Year = item.Year;
+            if (!SameEdition(row.Book, item))
+                throw EditionConflict(row.Book);
         }
         else
         {
@@ -112,5 +114,35 @@ public sealed class EfLibraryStore(AppDbContext db) : ILibraryStore
         {
             throw new DomainException("Не вдалося зберегти зміни: порушено обмеження цілісності даних.", ex);
         }
+    }
+    public bool RemoveByIsbn(string isbn)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(isbn);
+        var key = isbn.Trim().ToUpperInvariant();
+
+        var book = db.Books.Find(key);
+        if (book is null) return false;
+
+        if (db.Copies.Any(c => c.BookIsbn == key && c.IsIssued))
+            throw new DomainException($"Неможливо видалити видання {key}: є видані примірники.");
+
+        db.Books.Remove(book);
+        Save();
+        return true;
+    }
+
+    public bool UpdateEdition(string isbn, string title, string? author, int year)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(isbn);
+        var key = isbn.Trim().ToUpperInvariant();
+
+        var book = db.Books.Find(key);
+        if (book is null) return false;
+
+        book.Title = title.Trim();
+        book.Author = string.IsNullOrWhiteSpace(author) ? null : author.Trim();
+        book.Year = year;
+        Save();
+        return true;
     }
 }

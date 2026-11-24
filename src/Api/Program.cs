@@ -1,5 +1,5 @@
-using Api;
-using Api.Contracts;
+﻿using Api;
+using LibraryApp.Contracts;
 using Api.Endpoints;
 using Api.Validation;
 using Core.Abstractions;
@@ -25,9 +25,16 @@ if (!Path.IsPathRooted(csb.DataSource))
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+
+var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:5090";
+builder.Services.AddCors(o => o.AddPolicy("web",
+    p => p.WithOrigins(webOrigin).AllowAnyHeader().AllowAnyMethod()));
+
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddSingleton<IValidator<SaveBookRequest>, SaveBookRequestValidator>();
+builder.Services.AddSingleton<IValidator<UpdateCopyRequest>, UpdateCopyRequestValidator>();
+builder.Services.AddSingleton<IValidator<UpdateEditionRequest>, UpdateEditionRequestValidator>();
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
 builder.Services.AddScoped<ILibraryStore, EfLibraryStore>();
@@ -43,6 +50,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors("web");
 
 if (app.Environment.IsDevelopment())
 {

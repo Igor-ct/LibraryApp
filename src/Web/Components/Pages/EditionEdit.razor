@@ -1,0 +1,174 @@
+@page "/editions/{Isbn}"
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Reflection
+@inject BooksApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Редагування видання</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0 fw-semibold">Редагування видання @Isbn</h1>
+    <a class="btn btn-outline-secondary btn-sm" href="/editions">← До видань</a>
+</div>
+
+@if (loadError is not null)
+{
+    <div class="alert alert-danger d-flex justify-content-between align-items-center">
+        <span>@loadError</span>
+        <a class="btn btn-sm btn-outline-danger" href="/editions">Повернутися до списку</a>
+    </div>
+}
+else if (editContext is null)
+{
+    <div class="d-flex align-items-center gap-2 py-4 text-secondary">
+        <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+        <span>Завантаження…</span>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm" style="max-width: 600px;">
+        <div class="card-body p-4">
+            <EditForm EditContext="editContext" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+
+                @if (formError is not null)
+                {
+                    <div class="alert alert-danger">@formError</div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label fw-medium" for="isbn">ISBN</label>
+                    <input id="isbn" class="form-control font-monospace" value="@model.Isbn" disabled />
+                    <div class="form-text">Зміни застосуються до всіх примірників цього видання (@model.TotalCopies).</div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-medium" for="title">Назва</label>
+                    <InputText id="title" class="form-control" @bind-Value="model.Title" />
+                    <ValidationMessage For="() => model.Title" class="text-danger small mt-1" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-medium" for="author">Автор</label>
+                    <InputText id="author" class="form-control" @bind-Value="model.Author" />
+                    <ValidationMessage For="() => model.Author" class="text-danger small mt-1" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-medium" for="year">Рік видання</label>
+                    <InputNumber id="year" class="form-control" @bind-Value="model.Year" />
+                    <ValidationMessage For="() => model.Year" class="text-danger small mt-1" />
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary px-4" type="submit" disabled="@saving">
+                        @(saving ? "Збереження…" : "Зберегти")
+                    </button>
+                    <a class="btn btn-outline-secondary" href="/editions">Скасувати</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Isbn { get; set; } = "";
+
+    private EditionModel model = new();
+    private EditContext? editContext;
+    private ValidationMessageStore? messages;
+    private CancellationTokenSource? loadCts;
+    private string? loadError;
+    private string? formError;
+    private bool saving;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = null;
+        loadError = formError = null;
+        editContext = null;
+
+        var cts = loadCts = new CancellationTokenSource();
+        var token = cts.Token;
+
+        try
+        {
+            var response = await Api.FindEditionAsync(Isbn, token);
+            if (token.IsCancellationRequested) return;
+
+            if (response.Ok && response.Value is not null) Attach(EditionModel.From(response.Value));
+            else loadError = response.NotFound ? $"Видання {Isbn} не знайдено." : response.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Attach(EditionModel value)
+    {
+        model = value;
+        editContext = new EditContext(model);
+
+        var store = new ValidationMessageStore(editContext);
+        messages = store;
+        editContext.OnValidationRequested += (_, _) => store.Clear();
+        editContext.OnFieldChanged += (_, e) => store.Clear(e.FieldIdentifier);
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        formError = null;
+
+        var response = await Api.UpdateEditionAsync(model.Isbn, model);
+
+        saving = false;
+
+        if (response.Ok)
+        {
+            Nav.NavigateTo("/editions");
+            return;
+        }
+
+        if (response.NotFound)
+        {
+            loadError = response.Message;
+            editContext = null;
+            return;
+        }
+
+        formError = response.Message;
+        ShowServerErrors(response.Errors);
+    }
+
+    private void ShowServerErrors(Dictionary<string, string[]>? errors)
+    {
+        if (errors is null) return;
+
+        var unmatched = new List<string>();
+        foreach (var (key, texts) in errors)
+        {
+            var property = typeof(EditionModel).GetProperty(key,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+
+            foreach (var text in texts)
+            {
+                if (property is not null) messages!.Add(editContext!.Field(property.Name), text);
+                else unmatched.Add(text);
+            }
+        }
+
+        if (unmatched.Count > 0) formError += " " + string.Join(" ", unmatched);
+        editContext!.NotifyValidationStateChanged();
+    }
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+    }
+}

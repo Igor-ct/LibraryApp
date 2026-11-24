@@ -1,0 +1,39 @@
+﻿@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Помилка</PageTitle>
+
+<div class="container py-5">
+    <div class="card border-danger-subtle shadow-sm mx-auto" style="max-width: 600px;">
+        <div class="card-body p-4">
+            <h1 class="h4 text-danger fw-semibold mb-2">Сталася помилка</h1>
+            <p class="text-secondary mb-3">
+                Під час обробки вашого запиту виникла непередбачена помилка. Спробуйте повторити дію або повернутися на головну сторінку.
+            </p>
+
+            @if (ShowRequestId)
+            {
+                <div class="bg-light border rounded px-3 py-2 mb-3 small">
+                    <span class="text-secondary">Ідентифікатор запиту:</span>
+                    <code class="ms-1">@RequestId</code>
+                </div>
+            }
+
+            <div class="d-flex gap-2">
+                <a class="btn btn-primary btn-sm" href="/">На головну</a>
+                <a class="btn btn-outline-secondary btn-sm" href="/books">До каталогу</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

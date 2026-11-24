@@ -1,0 +1,257 @@
+﻿@page "/books"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject BooksApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Каталог книг</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1 fw-semibold">Каталог книг</h1>
+        @if (result is not null)
+        {
+            <span class="text-secondary small">Усього примірників: @result.Total</span>
+        }
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="/editions">Видання</a>
+        <a class="btn btn-primary" href="/books/new">+ Додати примірник</a>
+    </div>
+</div>
+
+@if (info is not null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @info
+        <button type="button" class="btn-close" aria-label="Закрити" @onclick="() => info = null"></button>
+    </div>
+}
+
+@if (problem is not null)
+{
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        @problem
+        <button type="button" class="btn-close" aria-label="Закрити" @onclick="() => problem = null"></button>
+    </div>
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <div class="input-group" style="max-width: 420px;">
+            <input class="form-control"
+                   placeholder="Пошук за назвою, автором або ISBN..."
+                   @bind="search"
+                   @bind:event="oninput"
+                   @onkeydown="OnSearchKeyDown" />
+            @if (!string.IsNullOrWhiteSpace(search))
+            {
+                <button class="btn btn-outline-secondary" type="button" title="Очистити" @onclick="ClearSearchAsync">✕</button>
+            }
+            <button class="btn btn-secondary" type="button" @onclick="SearchAsync">Шукати</button>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (error is not null)
+        {
+            <div class="p-4">
+                <div class="alert alert-danger d-flex justify-content-between align-items-center mb-0">
+                    <span>@error</span>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="LoadAsync">Повторити</button>
+                </div>
+            </div>
+        }
+        else if (result is null)
+        {
+            <div class="d-flex align-items-center justify-content-center gap-2 py-5 text-secondary">
+                <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+                <span>Завантаження каталогу…</span>
+            </div>
+        }
+        else if (result.Items.Count == 0)
+        {
+            <div class="text-center py-5 px-3 text-secondary">
+                <p class="mb-2 fw-medium">
+                    @(string.IsNullOrWhiteSpace(search) ? "У каталозі ще немає жодного примірника." : "За вашим запитом нічого не знайдено.")
+                </p>
+                @if (string.IsNullOrWhiteSpace(search))
+                {
+                    <a class="btn btn-sm btn-primary mt-1" href="/books/new">Додати перший запис</a>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-outline-secondary mt-1" @onclick="ClearSearchAsync">Скинути пошук</button>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th role="button" class="user-select-none ps-3" @onclick='() => SortAsync("id")'>Id@(SortMark("id"))</th>
+                            <th role="button" class="user-select-none" @onclick='() => SortAsync("isbn")'>ISBN@(SortMark("isbn"))</th>
+                            <th role="button" class="user-select-none" @onclick='() => SortAsync("title")'>Назва@(SortMark("title"))</th>
+                            <th role="button" class="user-select-none" @onclick='() => SortAsync("author")'>Автор@(SortMark("author"))</th>
+                            <th role="button" class="user-select-none" @onclick='() => SortAsync("year")'>Рік@(SortMark("year"))</th>
+                            <th role="button" class="user-select-none" @onclick='() => SortAsync("status")'>Статус@(SortMark("status"))</th>
+                            <th class="text-end pe-3">Дії</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var book in result.Items)
+                        {
+                            <tr>
+                                <td class="ps-3 font-monospace text-secondary">@book.Id</td>
+                                <td class="font-monospace small">@book.Isbn</td>
+                                <td class="fw-medium">@book.Title</td>
+                                <td>@(string.IsNullOrWhiteSpace(book.Author) ? "—" : book.Author)</td>
+                                <td>@book.Year</td>
+                                <td>
+                                    @if (book.IsIssued)
+                                    {
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">Видано</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle">Доступно</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap pe-3">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <a class="btn btn-outline-primary" href="@($"/books/{book.Id}")">Редагувати</a>
+                                        @if (book.IsIssued)
+                                        {
+                                            <button class="btn btn-outline-secondary" @onclick="() => ReturnAsync(book)">Повернути</button>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-outline-secondary" @onclick="() => IssueAsync(book)">Видати</button>
+                                        }
+                                        <button class="btn btn-outline-danger" @onclick="() => DeleteAsync(book)">Видалити</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (result is not null && result.Items.Count > 0)
+    {
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+            <span class="text-secondary small">
+                Сторінка <strong>@currentPage</strong> з <strong>@TotalPages</strong> (усього: @result.Total)
+            </span>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary" disabled="@(currentPage <= 1)" @onclick="PrevAsync">← Назад</button>
+                <button class="btn btn-outline-secondary" disabled="@(currentPage >= TotalPages)" @onclick="NextAsync">Далі →</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 10;
+
+    private PagedResponse<BookResponse>? result;
+    private string? error;
+    private string? problem;
+    private string? info;
+    private string search = "";
+    private string sortBy = "id";
+    private bool descending;
+    private int currentPage = 1;
+    private CancellationTokenSource? loadCts;
+
+    private int TotalPages => result is null ? 1 : Math.Max(1, (int)Math.Ceiling(result.Total / (double)PageSize));
+
+    private string SortMark(string key) => sortBy == key ? (descending ? " ▼" : " ▲") : "";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        var cts = loadCts = new CancellationTokenSource();
+        var token = cts.Token;
+
+        try
+        {
+            var response = await Api.ListAsync(search, currentPage, PageSize, sortBy, descending, token);
+            if (token.IsCancellationRequested) return;
+
+            if (!response.Ok)
+            {
+                error = response.Message;
+                result = null;
+                return;
+            }
+
+            error = null;
+            result = response.Value;
+
+            if (result!.Items.Count == 0 && currentPage > 1)
+            {
+                currentPage--;
+                await LoadAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task SearchAsync() { currentPage = 1; await LoadAsync(); }
+
+    private async Task ClearSearchAsync()
+    {
+        search = "";
+        currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task PrevAsync() { currentPage--; await LoadAsync(); }
+    private async Task NextAsync() { currentPage++; await LoadAsync(); }
+
+    private async Task SortAsync(string key)
+    {
+        if (sortBy == key) descending = !descending;
+        else { sortBy = key; descending = false; }
+        currentPage = 1;
+        await LoadAsync();
+    }
+
+    private async Task OnSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SearchAsync();
+    }
+
+    private async Task DeleteAsync(BookResponse book)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Видалити примірник {book.Id} «{book.Title}»?");
+        if (confirmed) await ActAsync(() => Api.DeleteAsync(book.Id), "Примірник видалено.");
+    }
+
+    private Task IssueAsync(BookResponse book) => ActAsync(() => Api.IssueAsync(book.Id), $"Примірник {book.Id} видано.");
+    private Task ReturnAsync(BookResponse book) => ActAsync(() => Api.ReturnAsync(book.Id), $"Примірник {book.Id} повернуто.");
+
+    private async Task ActAsync(Func<Task<ApiResult>> action, string success)
+    {
+        info = problem = null;
+        var response = await action();
+        if (response.Ok) info = success; else problem = response.Message;
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+    }
+}
