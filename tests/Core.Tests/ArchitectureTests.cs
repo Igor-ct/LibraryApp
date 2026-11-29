@@ -1,5 +1,4 @@
 using Core.Domain;
-using Xunit;
 
 namespace Core.Tests;
 

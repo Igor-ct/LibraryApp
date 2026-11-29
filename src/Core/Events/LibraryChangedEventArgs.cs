@@ -1,4 +1,4 @@
-﻿namespace Core.Events;
+namespace Core.Events;
 
 public sealed class LibraryChangedEventArgs(string copyId, LibraryChangeKind kind) : EventArgs
 {

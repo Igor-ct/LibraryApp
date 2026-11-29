@@ -1,4 +1,3 @@
-﻿using System.Collections.Generic;
 using Core.Dto;
 
 namespace Core.Domain;
