@@ -1,4 +1,4 @@
-﻿using Core.Dto;
+using Core.Dto;
 
 namespace Core.Import;
 

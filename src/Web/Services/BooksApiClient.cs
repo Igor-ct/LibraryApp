@@ -1,5 +1,4 @@
-﻿using System.Net;
-using System.Net.Http.Json;
+using System.Net;
 using System.Text.Json;
 using LibraryApp.Contracts;
 using Web.Contracts;
@@ -100,7 +99,7 @@ public sealed class BooksApiClient(HttpClient http)
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
-            return Fail<T>("Api не відповів вчасно.");   
+            return Fail<T>("Api не відповів вчасно.");
         }
         catch (JsonException)
         {

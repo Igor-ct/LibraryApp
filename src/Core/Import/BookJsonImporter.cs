@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Dto;
 
 namespace Core.Import;
@@ -20,7 +20,7 @@ public static class BookJsonImporter
             {
                 string msg = "Фатальна помилка: JSON має бути масивом об'єктів";
                 errors.Add(msg);
-                onSkip?.Invoke(msg); 
+                onSkip?.Invoke(msg);
                 return new ImportResult<BookDto>(items, errors);
             }
 
@@ -63,7 +63,7 @@ public static class BookJsonImporter
         {
             string msg = $"Фатальна помилка структури JSON: {ex.Message}";
             errors.Add(msg);
-            onSkip?.Invoke(msg); 
+            onSkip?.Invoke(msg);
         }
 
         return new ImportResult<BookDto>(items, errors);

@@ -1,4 +1,4 @@
-﻿using Api.Validation;
+using Api.Validation;
 using Core.Abstractions;
 using Core.Domain;
 using Core.Services;

@@ -1,7 +1,6 @@
-﻿using Core.Configuration;
+using Core.Configuration;
 using Core.Domain;
 using Core.Storage;
-using Xunit;
 
 namespace Core.Tests;
 

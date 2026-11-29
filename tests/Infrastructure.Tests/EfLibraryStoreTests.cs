@@ -1,9 +1,8 @@
-﻿using Core.Domain;
+using Core.Domain;
 using Core.Exceptions;
 using Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
 
 namespace Infrastructure.Tests;
 
@@ -15,7 +14,7 @@ public sealed class EfLibraryStoreTests : IDisposable
 
     public EfLibraryStoreTests()
     {
-        _connection.Open();   
+        _connection.Open();
         _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
         using var db = new AppDbContext(_options);
         db.Database.EnsureCreated();
@@ -203,7 +202,7 @@ public sealed class EfLibraryStoreTests : IDisposable
             var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path}").Options;
             using (var db = new AppDbContext(options))
             {
-                db.Database.Migrate();   
+                db.Database.Migrate();
 
                 Assert.Empty(db.Database.GetPendingMigrations());
                 Assert.Empty(db.Books);

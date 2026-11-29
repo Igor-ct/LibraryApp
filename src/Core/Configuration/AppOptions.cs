@@ -1,4 +1,4 @@
-﻿namespace Core.Configuration;
+namespace Core.Configuration;
 
 public sealed class AppOptions
 {

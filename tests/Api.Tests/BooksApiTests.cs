@@ -1,10 +1,9 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using LibraryApp.Contracts;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
-using Xunit;
 
 namespace Api.Tests;
 
@@ -136,7 +135,7 @@ public sealed class BooksApiTests : IClassFixture<WebApplicationFactory<Program>
         {
             var created = await first.CreateClient().PostAsJsonAsync("/api/books", Valid());
             id = (await created.Content.ReadFromJsonAsync<BookResponse>())!.Id;
-        }   
+        }
 
         using var second = _factory.WithWebHostBuilder(_ => { });
         var response = await second.CreateClient().GetAsync($"/api/books/{id}");

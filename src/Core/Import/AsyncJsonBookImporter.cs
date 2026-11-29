@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Core.Abstractions;
 using Core.Domain;
@@ -47,7 +47,7 @@ public sealed class AsyncJsonBookImporter(TimeSpan? delayPerItem = null) : IBook
             throw new DomainException($"Запис {number}: порожній запис.");
 
         try { BookCopy.FromDto(dto); }
-        catch (ArgumentException ex) 
+        catch (ArgumentException ex)
         {
             throw new DomainException($"Запис {number}: {ex.Message}", ex);
         }

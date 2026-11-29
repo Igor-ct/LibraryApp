@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence;
 
@@ -11,7 +11,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     {
         modelBuilder.Entity<BookRow>(b =>
         {
-            b.HasKey(x => x.Isbn);                          
+            b.HasKey(x => x.Isbn);
             b.Property(x => x.Isbn).HasMaxLength(20);
             b.Property(x => x.Title).IsRequired().HasMaxLength(200);
             b.Property(x => x.Author).HasMaxLength(100);

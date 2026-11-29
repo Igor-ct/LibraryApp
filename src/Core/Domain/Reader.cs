@@ -1,5 +1,4 @@
-﻿using System;
-using Core.Dto;
+﻿using Core.Dto;
 using Core.Exceptions;
 
 namespace Core.Domain;
@@ -45,8 +44,8 @@ public sealed class Reader
         if (ActiveLoansCount >= 5)
             throw new DomainException($"Читач {FullName} вже має максимальну кількість відкритих видач ({5}).");
 
-        var loan = Loan.Open(loanId, copy.Id, Id, issuedOn); 
-        copy.Issue();                                        
+        var loan = Loan.Open(loanId, copy.Id, Id, issuedOn);
+        copy.Issue();
         ActiveLoansCount++;
 
         return loan;
@@ -62,7 +61,7 @@ public sealed class Reader
         if (!copy.IsIssued)
             throw new DomainException($"Примірник {copy.Id} не видавався");
 
-        loan.Close(returnedOn);   
+        loan.Close(returnedOn);
         copy.Return();
         ActiveLoansCount--;
     }

@@ -1,4 +1,4 @@
-﻿using Core.Exceptions;
+using Core.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,7 +19,7 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problems) : IE
             {
                 Status = StatusCodes.Status409Conflict,
                 Title = "Порушено бізнес-правило.",
-                Detail = exception.Message      
+                Detail = exception.Message
             }
         });
     }
