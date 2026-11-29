@@ -13,7 +13,7 @@ public sealed class BooksApiClient(HttpClient http)
         string? search, int page, int pageSize,
         string? sortBy = null, bool descending = false, CancellationToken ct = default)
     {
-        var url = $"api/books?page={page}&pageSize={pageSize}";
+        var url = $"api/v1/books?page={page}&pageSize={pageSize}";
         if (!string.IsNullOrWhiteSpace(search)) url += $"&search={Uri.EscapeDataString(search.Trim())}";
         if (!string.IsNullOrWhiteSpace(sortBy))
             url += $"&sortBy={Uri.EscapeDataString(sortBy)}&desc={(descending ? "true" : "false")}";
@@ -21,38 +21,38 @@ public sealed class BooksApiClient(HttpClient http)
     }
 
     public Task<ApiResult<BookResponse>> FindAsync(string id, CancellationToken ct = default) =>
-        SendAsync<BookResponse>(HttpMethod.Get, $"api/books/{Uri.EscapeDataString(id)}", null, ct);
+        SendAsync<BookResponse>(HttpMethod.Get, $"api/v1/books/{Uri.EscapeDataString(id)}", null, ct);
 
     public Task<ApiResult<BookResponse>> CreateAsync(BookModel model, CancellationToken ct = default) =>
-        SendAsync<BookResponse>(HttpMethod.Post, "api/books", model.ToRequest(), ct);
+        SendAsync<BookResponse>(HttpMethod.Post, "api/v1/books", model.ToRequest(), ct);
 
     public async Task<ApiResult> CreateBatchAsync(BookModel model, int count, CancellationToken ct = default) =>
-        await SendAsync<List<BookResponse>>(HttpMethod.Post, $"api/books/batch?count={count}", model.ToRequest(), ct);
+        await SendAsync<List<BookResponse>>(HttpMethod.Post, $"api/v1/books/batch?count={count}", model.ToRequest(), ct);
 
     public Task<ApiResult<BookResponse>> UpdateAsync(BookModel model, CancellationToken ct = default) =>
-        SendAsync<BookResponse>(HttpMethod.Put, $"api/books/{Uri.EscapeDataString(model.Id)}", model.ToUpdateCopyRequest(), ct);
+        SendAsync<BookResponse>(HttpMethod.Put, $"api/v1/books/{Uri.EscapeDataString(model.Id)}", model.ToUpdateCopyRequest(), ct);
 
     public Task<ApiResult<BookEditionResponse>> FindEditionAsync(string isbn, CancellationToken ct = default) =>
-        SendAsync<BookEditionResponse>(HttpMethod.Get, $"api/books/editions/{Uri.EscapeDataString(isbn)}", null, ct);
+        SendAsync<BookEditionResponse>(HttpMethod.Get, $"api/v1/books/editions/{Uri.EscapeDataString(isbn)}", null, ct);
 
     public Task<ApiResult<BookEditionResponse>> UpdateEditionAsync(string isbn, EditionModel model, CancellationToken ct = default) =>
-        SendAsync<BookEditionResponse>(HttpMethod.Put, $"api/books/editions/{Uri.EscapeDataString(isbn)}", model.ToRequest(), ct);
+        SendAsync<BookEditionResponse>(HttpMethod.Put, $"api/v1/books/editions/{Uri.EscapeDataString(isbn)}", model.ToRequest(), ct);
 
     public async Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default) =>
-        await SendAsync<object>(HttpMethod.Delete, $"api/books/{Uri.EscapeDataString(id)}", null, ct);
+        await SendAsync<object>(HttpMethod.Delete, $"api/v1/books/{Uri.EscapeDataString(id)}", null, ct);
 
     public async Task<ApiResult> DeleteByIsbnAsync(string isbn, CancellationToken ct = default) =>
-        await SendAsync<object>(HttpMethod.Delete, $"api/books/isbn/{Uri.EscapeDataString(isbn)}", null, ct);
+        await SendAsync<object>(HttpMethod.Delete, $"api/v1/books/isbn/{Uri.EscapeDataString(isbn)}", null, ct);
     public async Task<ApiResult> IssueAsync(string id, CancellationToken ct = default) =>
-        await SendAsync<object>(HttpMethod.Post, $"api/books/{Uri.EscapeDataString(id)}/issue", null, ct);
+        await SendAsync<object>(HttpMethod.Post, $"api/v1/books/{Uri.EscapeDataString(id)}/issue", null, ct);
 
     public async Task<ApiResult> ReturnAsync(string id, CancellationToken ct = default) =>
-        await SendAsync<object>(HttpMethod.Post, $"api/books/{Uri.EscapeDataString(id)}/return", null, ct);
+        await SendAsync<object>(HttpMethod.Post, $"api/v1/books/{Uri.EscapeDataString(id)}/return", null, ct);
 
     public Task<ApiResult<PagedResponse<BookEditionResponse>>> ListEditionsAsync(
     string? search, int page, int pageSize, string sortBy, bool desc, CancellationToken ct = default)
     {
-        var url = $"api/books/editions?page={page}&pageSize={pageSize}&sortBy={Uri.EscapeDataString(sortBy)}&desc={desc}";
+        var url = $"api/v1/books/editions?page={page}&pageSize={pageSize}&sortBy={Uri.EscapeDataString(sortBy)}&desc={desc}";
         if (!string.IsNullOrWhiteSpace(search))
             url += $"&search={Uri.EscapeDataString(search.Trim())}";
 

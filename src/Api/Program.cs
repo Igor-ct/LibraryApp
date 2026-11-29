@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Api;
 using Api.Endpoints;
 using Api.Validation;
@@ -30,6 +31,8 @@ var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:509
 builder.Services.AddCors(o => o.AddPolicy("web",
     p => p.WithOrigins(webOrigin).AllowAnyHeader().AllowAnyMethod()));
 
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddSingleton<IValidator<SaveBookRequest>, SaveBookRequestValidator>();

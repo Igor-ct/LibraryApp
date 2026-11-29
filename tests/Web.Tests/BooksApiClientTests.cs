@@ -210,7 +210,7 @@ public class BooksApiClientTests
         var result = await Client(handler).UpdateEditionAsync("978-1", model);
 
         Assert.True(result.Ok);
-        Assert.EndsWith("/api/books/editions/978-1", handler.LastUri!.AbsolutePath);
+        Assert.EndsWith("/api/v1/books/editions/978-1", handler.LastUri!.AbsolutePath);
         Assert.Equal("Нова", result.Value!.Title);
     }
 }

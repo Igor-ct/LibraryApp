@@ -15,9 +15,21 @@ public static class BookEndpoints
     private static BookResponse ToResponse(this BookCopy b) =>
         new(b.Id, b.Isbn, b.Title, b.Author, b.Year, b.IsIssued);
 
+    private static ProblemHttpResult NotFoundCopy(string id) =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status404NotFound,
+            title: "Примірник не знайдено.",
+            detail: $"Примірник з id={id} не знайдено.");
+
+    private static ProblemHttpResult NotFoundEdition(string isbn) =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status404NotFound,
+            title: "Видання не знайдено.",
+            detail: $"Видання з ISBN {isbn} не знайдено.");
+
     public static void MapBooks(this WebApplication app)
     {
-        var group = app.MapGroup("/api/books").WithTags("Books");
+        var group = app.MapGroup("/api/v1/books").WithTags("Books");
 
         var delayMs = app.Environment.IsDevelopment() ? app.Configuration.GetValue<int>("Debug:DelayMs") : 0;
         if (delayMs > 0)
@@ -94,14 +106,14 @@ public static class BookEndpoints
             return TypedResults.Ok(new PagedResponse<BookEditionResponse>(items, sorted.Count));
         });
 
-        group.MapGet("/editions/{isbn}", Results<Ok<BookEditionResponse>, NotFound> (string isbn, ILibraryStore store) =>
+        group.MapGet("/editions/{isbn}", Results<Ok<BookEditionResponse>, ProblemHttpResult> (string isbn, ILibraryStore store) =>
         {
             var key = isbn.Trim().ToUpperInvariant();
             var copies = store.List()
                 .Where(b => string.Equals(b.Isbn, key, StringComparison.Ordinal))
                 .ToList();
 
-            if (copies.Count == 0) return TypedResults.NotFound();
+            if (copies.Count == 0) return NotFoundEdition(key);
 
             var first = copies[0];
             return TypedResults.Ok(new BookEditionResponse(
@@ -113,13 +125,13 @@ public static class BookEndpoints
                 copies.Count(c => !c.IsIssued)));
         });
 
-        group.MapPut("/editions/{isbn}", Results<Ok<BookEditionResponse>, NotFound> (
+        group.MapPut("/editions/{isbn}", Results<Ok<BookEditionResponse>, ProblemHttpResult> (
             string isbn, UpdateEditionRequest request, ILibraryStore store) =>
         {
-            if (!store.UpdateEdition(isbn, request.Title, request.Author, request.Year))
-                return TypedResults.NotFound();
-
             var key = isbn.Trim().ToUpperInvariant();
+            if (!store.UpdateEdition(key, request.Title, request.Author, request.Year))
+                return NotFoundEdition(key);
+
             var copies = store.List()
                 .Where(b => string.Equals(b.Isbn, key, StringComparison.Ordinal))
                 .ToList();
@@ -136,15 +148,15 @@ public static class BookEndpoints
         .AddEndpointFilter<ValidationFilter<UpdateEditionRequest>>()
         .ProducesValidationProblem();
 
-        group.MapGet("/{id}", Results<Ok<BookResponse>, NotFound> (string id, ILibraryStore store) =>
+        group.MapGet("/{id}", Results<Ok<BookResponse>, ProblemHttpResult> (string id, ILibraryStore store) =>
             store.GetById(id) is { } book
                 ? TypedResults.Ok(book.ToResponse())
-                : TypedResults.NotFound());
+                : NotFoundCopy(id));
 
         group.MapPost("/", Created<BookResponse> (SaveBookRequest request, LendingService service) =>
         {
             var created = service.AddBook(request.Isbn, request.Title, request.Year, request.Author);
-            return TypedResults.Created($"/api/books/{created.Id}", created.ToResponse());
+            return TypedResults.Created($"/api/v1/books/{created.Id}", created.ToResponse());
         })
         .AddEndpointFilter<ValidationFilter<SaveBookRequest>>()
         .ProducesValidationProblem();
@@ -165,16 +177,16 @@ public static class BookEndpoints
                 created.Add(service.AddBook(request.Isbn, request.Title, request.Year, request.Author).ToResponse());
             }
 
-            return TypedResults.Created("/api/books", created);
+            return TypedResults.Created("/api/v1/books", created);
         })
         .AddEndpointFilter<ValidationFilter<SaveBookRequest>>()
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapPut("/{id}", Results<Ok<BookResponse>, NotFound, ValidationProblem> (
+        group.MapPut("/{id}", Results<Ok<BookResponse>, ProblemHttpResult, ValidationProblem> (
             string id, UpdateCopyRequest request, ILibraryStore store) =>
         {
-            if (store.GetById(id) is not { } existing) return TypedResults.NotFound();
+            if (store.GetById(id) is not { } existing) return NotFoundCopy(id);
 
             var normalizedIsbn = request.Isbn.Trim().ToUpperInvariant();
             var hasMetadata = !string.IsNullOrWhiteSpace(request.Title)
@@ -209,23 +221,23 @@ public static class BookEndpoints
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapDelete("/{id}", Results<NoContent, NotFound> (string id, ILibraryStore store) =>
-            store.Remove(id) ? TypedResults.NoContent() : TypedResults.NotFound());
+        group.MapDelete("/{id}", Results<NoContent, ProblemHttpResult> (string id, ILibraryStore store) =>
+            store.Remove(id) ? TypedResults.NoContent() : NotFoundCopy(id));
 
-        group.MapDelete("/isbn/{isbn}", Results<NoContent, NotFound> (string isbn, ILibraryStore store) =>
-            store.RemoveByIsbn(isbn) ? TypedResults.NoContent() : TypedResults.NotFound())
+        group.MapDelete("/isbn/{isbn}", Results<NoContent, ProblemHttpResult> (string isbn, ILibraryStore store) =>
+            store.RemoveByIsbn(isbn) ? TypedResults.NoContent() : NotFoundEdition(isbn.Trim().ToUpperInvariant()))
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapPost("/{id}/issue", Results<Ok<BookResponse>, NotFound> (string id, LendingService service) =>
+        group.MapPost("/{id}/issue", Results<Ok<BookResponse>, ProblemHttpResult> (string id, LendingService service) =>
         {
-            if (service.Find(id) is null) return TypedResults.NotFound();
+            if (service.Find(id) is null) return NotFoundCopy(id);
             service.IssueCopy(id);
             return TypedResults.Ok(service.Find(id)!.ToResponse());
         }).ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapPost("/{id}/return", Results<Ok<BookResponse>, NotFound> (string id, LendingService service) =>
+        group.MapPost("/{id}/return", Results<Ok<BookResponse>, ProblemHttpResult> (string id, LendingService service) =>
         {
-            if (service.Find(id) is null) return TypedResults.NotFound();
+            if (service.Find(id) is null) return NotFoundCopy(id);
             service.ReturnCopy(id);
             return TypedResults.Ok(service.Find(id)!.ToResponse());
         }).ProducesProblem(StatusCodes.Status409Conflict);
