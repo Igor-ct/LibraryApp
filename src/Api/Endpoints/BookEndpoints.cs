@@ -184,8 +184,8 @@ public static class BookEndpoints
             BookCopy replacement;
             if (!hasMetadata)
             {
-                var targetEdition = store.Find(b => string.Equals(b.Isbn, normalizedIsbn, StringComparison.Ordinal))
-                                         .FirstOrDefault();
+                var matches = store.Find(b => string.Equals(b.Isbn, normalizedIsbn, StringComparison.Ordinal));
+                var targetEdition = matches.Count > 0 ? matches[0] : null;
                 if (targetEdition is null)
                 {
                     return TypedResults.ValidationProblem(new Dictionary<string, string[]>

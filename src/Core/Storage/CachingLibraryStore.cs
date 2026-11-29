@@ -1,12 +1,4 @@
-﻿
-<<<<<<< TODO: Unmerged change from project 'Core(net10.0)', Before:
-using System.Collections.Generic;
-using System.Linq;
-=======
-using System.Linq;
->>>>>>> After
-using System.Linq;
-using Core.Abstractions;
+﻿using Core.Abstractions;
 using Core.Domain;
 
 namespace Core.Storage;
@@ -54,6 +46,6 @@ public sealed class CachingLibraryStore(ILibraryStore innerStore) : ILibraryStor
         return removed;
     }
 
-    public IReadOnlyList<BookCopy> Find(System.Func<BookCopy, bool> predicate) =>
+    public IReadOnlyList<BookCopy> Find(Func<BookCopy, bool> predicate) =>
         List().Where(predicate).ToList();
 }

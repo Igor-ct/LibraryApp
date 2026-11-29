@@ -1,12 +1,4 @@
-﻿
-<<<<<<< TODO: Unmerged change from project 'Core(net10.0)', Before:
-using System;
-using System.Linq;
-=======
-using System.Linq;
->>>>>>> After
-using System.Linq;
-using Core.Abstractions;
+﻿using Core.Abstractions;
 
 namespace Core.Storage;
 
