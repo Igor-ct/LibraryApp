@@ -30,11 +30,17 @@ dotnet run --project src/Web --urls http://localhost:5090
 
 ```
 LibraryApp/
+├── .dockerignore
 ├── .editorconfig
+├── .env.example
 ├── Directory.Build.props
+├── Dockerfile
+├── Dockerfile.web
+├── docker-compose.yml
 ├── LibraryApp.slnx
 ├── README.md
 ├── data/
+│   ├── .gitkeep
 │   ├── sample.csv
 │   ├── sample.json
 │   ├── import_valid.json
@@ -278,6 +284,81 @@ dotnet run --project src/Web --urls http://localhost:5090
 - Пошук, пагінація та сортування виконуються на боці `Api` через query-параметри (`search`, `sortBy`, `desc`, `page`, `pageSize`).
 - Скасування попередніх HTTP-запитів через `CancellationTokenSource` при швидкій навігації або зміні фільтрів (`IDisposable` на сторінках).
 - Обробка збоїв: недоступний `Api`, таймаут, `404` для неіснуючих записів, `400` із відображенням помилок біля відповідних полів форми, `409` із доменним повідомленням.
+
+## Запуск у Docker
+
+Уся система (`api` + `web`) упакована в multi-stage образи (`sdk:10.0` → `aspnet:10.0`) і запускається однією командою на Windows, Linux або macOS.
+
+### Основні команди
+
+```bash
+docker compose up --build       # зібрати образи й запустити (додайте -d для фону)
+docker compose logs -f api      # перегляд логів Api
+docker compose ps               # стан контейнерів
+docker compose down             # зупинити й видалити контейнери (дані у ./data лишаються)
+docker compose down -v          # зупинка з видаленням named volumes (bind mount ./data не видаляється)
+```
+
+### Адреси з хоста та змінні `.env`
+
+| Сервіс | Адреса з хоста | Призначення |
+|---|---|---|
+| `api` | `http://localhost:8080/health` | перевірка стану (`200 OK`, `Healthy`) |
+| `api` | `http://localhost:8080/api/v1/books` | REST API (CRUD, пошук, сортування, видання) |
+| `web` | `http://localhost:5090` | Blazor-клієнт (підключений до `http://api:8080` всередині мережі Compose) |
+
+*(Scalar UI вимкнено в режимі `Production`; для локального перегляду в контейнері можна тимчасово задати `ASPNETCORE_ENVIRONMENT=Development`.)*
+
+Налаштування портів і назви файлу БД винесено в `.env` (файл `.env` додано до `.gitignore`, шаблон — у `.env.example`):
+
+```env
+API_PORT=8080
+WEB_PORT=5090
+DB_NAME=app.db
+```
+
+У `docker-compose.yml` задано значення за замовчуванням (`${API_PORT:-8080}`, `${WEB_PORT:-5090}`, `${DB_NAME:-app.db}`), тому проєкт запускається навіть із чистого клону без ручного створення `.env`.
+
+### Якщо порт зайнятий
+
+Не потрібно перезбирати образ або змінювати код — достатньо змінити `API_PORT` (або `WEB_PORT`) у `.env`, або ліву частину `ports` у `docker-compose.yml`, наприклад `"8081:8080"`, і виконати `docker compose up -d`.
+
+### Взаємодія `Web` із контейнером `Api`
+
+- **Усередині Docker Compose:** `web` звертається до `api` за іменем сервісу через змінну середовища `Api__BaseUrl=http://api:8080` (а не `localhost`).
+- **Якщо запускати `src/Web` локально на хості** проти контейнера `api`: задайте `"Api": { "BaseUrl": "http://localhost:8080" }` у `src/Web/appsettings.json` або змінну середовища `CROSSAPP_Api__BaseUrl=http://localhost:8080`.
+
+### Персистентність, міграції та health check
+
+- **Персистентність:** каталог `./data` на хості монтується як bind mount у `/app/data` контейнера (`ConnectionStrings__AppDb=Data Source=/app/data/${DB_NAME:-app.db}`). Файл `./data/app.db` зберігається на хості та переживає `docker compose down && docker compose up -d`.
+- **Міграції:** обрано автоматичне застосування при старті в `src/Api/Program.cs` (`Database.Migrate()`), оскільки це надійно працює в контейнері без встановлення інструментів `dotnet-ef` у фінальний runtime-образ.
+- **Health endpoint:** реалізовано вбудованим механізмом `AddHealthChecks()` + `MapHealthChecks("/health")` (`GET /health` → `200 OK`). Окремий `healthcheck` у `docker-compose.yml` через `curl` свідомо не додавався, оскільки мінімальний образ `mcr.microsoft.com/dotnet/aspnet:10.0` не містить утиліт `curl`/`wget`, що дозволяє зберігати менший розмір образу.
+
+### Багатоплатформна збірка (`buildx`)
+
+Для збірки образу одночасно під `linux/amd64` (x86_64 сервери, більшість ПК на Windows/Linux) та `linux/arm64` (Apple Silicon M1–M4, AWS Graviton, Raspberry Pi) використовується `docker buildx`:
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 -t libraryapp-api:v1 .
+```
+
+Такий підхід дозволяє публікувати один multi-arch manifest-тег, із якого Docker автоматично завантажує нативний образ під архітектуру цільової машини без емуляції.
+
+### Публікація образу в GitHub Container Registry (GHCR)
+
+Ручна публікація образу в GHCR (підготовка до CI):
+
+```bash
+# 1. Вхід у GHCR (потрібен GitHub PAT із правом write:packages)
+echo $GITHUB_TOKEN | docker login ghcr.io -u <github-username> --password-stdin
+
+# 2. Збірка та тегування образу (або multi-arch із --push через buildx)
+docker build -t ghcr.io/<github-username>/libraryapp-api:v1 .
+docker push ghcr.io/<github-username>/libraryapp-api:v1
+
+# Multi-platform публікація однією командою:
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/<github-username>/libraryapp-api:v1 --push .
+```
 
 ## База даних (EF Core + SQLite)
 
@@ -572,6 +653,7 @@ dotnet test --list-tests
 | | `Post_WrongFieldType_Returns400_NotServerError` | `"year":"abc"` дає 400, а не 500 |
 | | `Post_EmptyBody_Returns400` | порожнє тіло дає 400 |
 | | `Issue_Twice_Returns409_WithProblemDetails` | друга видача дає 409, слова `Exception` у відповіді немає |
+| | `Get_Health_Returns200_Healthy` | `GET /health` повертає 200 і тіло `Healthy` |
 | | `Get_UnknownId_Returns404_WithProblemDetails` | неіснуючий id дає 404 у форматі `ProblemDetails` |
 | | `List_Paging_ReturnsPageAndTotal` | сторінка з двох елементів, `total = 5` |
 | | `List_InvalidPageSize_Returns400` | `pageSize=0` дає 400 |

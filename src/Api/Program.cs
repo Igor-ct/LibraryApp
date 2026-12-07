@@ -19,13 +19,18 @@ var raw = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=dat
 var csb = new SqliteConnectionStringBuilder(raw);
 if (!Path.IsPathRooted(csb.DataSource))
 {
-    var full = Path.Combine(builder.Environment.ContentRootPath, csb.DataSource);
-    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-    csb.DataSource = full;
+    csb.DataSource = Path.Combine(builder.Environment.ContentRootPath, csb.DataSource);
+}
+
+var dbDir = Path.GetDirectoryName(csb.DataSource);
+if (!string.IsNullOrEmpty(dbDir))
+{
+    Directory.CreateDirectory(dbDir);
 }
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks();
 
 var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:5090";
 builder.Services.AddCors(o => o.AddPolicy("web",
@@ -45,9 +50,8 @@ builder.Services.AddScoped<LendingService>();
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
 
@@ -61,7 +65,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapHealthChecks("/health");
 app.MapBooks();
 
 app.Run();

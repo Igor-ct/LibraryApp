@@ -108,6 +108,16 @@ public sealed class BooksApiTests : IClassFixture<WebApplicationFactory<Program>
     }
 
     [Fact]
+    public async Task Get_Health_Returns200_Healthy()
+    {
+        var response = await _client.GetAsync("/health");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Healthy", body);
+    }
+
+    [Fact]
     public async Task Get_UnknownId_Returns404_WithProblemDetails()
     {
         var response = await _client.GetAsync("/api/v1/books/nope");
