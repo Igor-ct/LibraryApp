@@ -1,5 +1,3 @@
-﻿using System;
-using System.IO;
 using Core.Abstractions;
 using Core.Events;
 
@@ -7,7 +5,7 @@ namespace Cli.Sinks;
 
 public class ConsoleSink : INotificationSink
 {
-    public bool IsMuted { get; set; } = false;
+    public bool IsMuted { get; set; }
 
     public void Notify(LibraryChangedEventArgs args)
     {
@@ -15,7 +13,6 @@ public class ConsoleSink : INotificationSink
         Console.WriteLine($"[ConsoleSink] {args.At:HH:mm:ss} {args.Kind,-15} {args.CopyId}");
     }
 }
-
 
 public class FileSink(string logPath) : INotificationSink
 {

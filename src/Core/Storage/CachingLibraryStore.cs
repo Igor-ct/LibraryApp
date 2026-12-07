@@ -1,5 +1,3 @@
-﻿using System.Collections.Generic;
-using System.Linq;
 using Core.Abstractions;
 using Core.Domain;
 
@@ -32,7 +30,7 @@ public sealed class CachingLibraryStore(ILibraryStore innerStore) : ILibraryStor
     public void Add(BookCopy item)
     {
         innerStore.Add(item);
-        if (_cache is not null) _cache[item.Id] = item; 
+        if (_cache is not null) _cache[item.Id] = item;
     }
 
     public void Update(BookCopy item)
@@ -48,6 +46,6 @@ public sealed class CachingLibraryStore(ILibraryStore innerStore) : ILibraryStor
         return removed;
     }
 
-    public IReadOnlyList<BookCopy> Find(System.Func<BookCopy, bool> predicate) =>
+    public IReadOnlyList<BookCopy> Find(Func<BookCopy, bool> predicate) =>
         List().Where(predicate).ToList();
 }

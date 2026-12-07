@@ -1,6 +1,5 @@
-﻿using LibraryApp.Contracts;
 using Api.Validation;
-using Xunit;
+using LibraryApp.Contracts;
 
 namespace Api.Tests;
 

@@ -1,4 +1,4 @@
-﻿using Core.Abstractions;
+using Core.Abstractions;
 using Core.Domain;
 using Core.Exceptions;
 using Infrastructure.Persistence;
@@ -105,7 +105,7 @@ public sealed class EfLibraryStore(AppDbContext db) : ILibraryStore
         List().Where(predicate).ToList();
 
     private void PruneEmptyBooks() =>
-        db.Books.Where(b => !b.Copies.Any()).ExecuteDelete();   
+        db.Books.Where(b => !b.Copies.Any()).ExecuteDelete();
 
     private void Save()
     {

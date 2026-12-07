@@ -1,4 +1,3 @@
-﻿using System.Runtime.CompilerServices;
 using Core.Dto;
 
 namespace Core.Abstractions;

@@ -1,23 +1,17 @@
-﻿using Cli.Sinks;
-using Core;
-using Core.Abstractions;
-using Core.Events;
-using Core.Reports;
-using Core.Services;
-using Core.Storage;
-using Core.Import;
-using Core.Exceptions;
-using System.Threading;
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
+using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
-using System.Reflection;
+using Cli.Sinks;
+using Core;
+using Core.Abstractions;
 using Core.Configuration;
+using Core.Exceptions;
+using Core.Import;
+using Core.Reports;
+using Core.Services;
+using Core.Storage;
 using Microsoft.Extensions.Configuration;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -82,7 +76,7 @@ var service = new LendingService(store, sinks);
 int changes = 0;
 service.Changed += (_, _) => changes++;
 var items = service.All();
-var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
+var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "report-top";
 
 switch (command)
 {
@@ -105,7 +99,7 @@ switch (command)
             var progress = new SyncProgress<int>(percent =>
                 Console.Write($"\r[Хід імпорту]: {percent}% завершено..."));
 
-            var positionalImport = args.Where(a => !a.StartsWith("--")).Skip(1).FirstOrDefault();
+            var positionalImport = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).Skip(1).FirstOrDefault();
             var importPath = positionalImport is null
                 ? Path.Combine(dataDir, "sample.json")
                 : Path.GetFullPath(positionalImport);
@@ -141,7 +135,7 @@ switch (command)
 
     case "export":
         PrintConfig();
-        var positionalExport = args.Where(a => !a.StartsWith("--")).Skip(1).FirstOrDefault();
+        var positionalExport = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).Skip(1).FirstOrDefault();
         var target = positionalExport is null
             ? Path.Combine(dataDir, "export.json")
             : Path.GetFullPath(positionalExport);

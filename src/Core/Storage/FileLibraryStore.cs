@@ -1,4 +1,4 @@
-﻿using Core.Abstractions;
+using Core.Abstractions;
 using Core.Domain;
 
 namespace Core.Storage;
@@ -27,7 +27,7 @@ public sealed class FileLibraryStore(string path) : ILibraryStore
             {
                 try
                 {
-                    var book = BookCopy.FromDto(dtos[i]);  
+                    var book = BookCopy.FromDto(dtos[i]);
                     _cache[book.Id] = book;
                 }
                 catch (ArgumentException ex)

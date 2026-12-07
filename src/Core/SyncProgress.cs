@@ -1,5 +1,3 @@
-﻿using System;
-
 namespace Core;
 
 public sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>

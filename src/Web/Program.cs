@@ -14,7 +14,7 @@ var apiBaseUrl = builder.Configuration["Api:BaseUrl"]
 builder.Services.AddHttpClient<BooksApiClient>(c =>
 {
     c.BaseAddress = new Uri(apiBaseUrl);
-    c.Timeout = TimeSpan.FromSeconds(10);   
+    c.Timeout = TimeSpan.FromSeconds(10);
 });
 var app = builder.Build();
 

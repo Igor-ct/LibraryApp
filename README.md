@@ -30,7 +30,9 @@ dotnet run --project src/Web --urls http://localhost:5090
 
 ```
 LibraryApp/
-├── LibraryApp.sln
+├── .editorconfig
+├── Directory.Build.props
+├── LibraryApp.slnx
 ├── README.md
 ├── data/
 │   ├── sample.csv
@@ -50,7 +52,7 @@ LibraryApp/
 │   │   ├── Dto/                 # Формати даних для імпорту/експорту
 │   │   ├── Events/              # Подія Changed та її аргументи
 │   │   ├── Exceptions/          # DomainException
-│   │   ├── Import/              # Парсери (CSV, JSON, Mixed) та AsyncJsonBookImporter
+│   │   ├── Import/              # AsyncJsonBookImporter
 │   │   ├── Reports/             # ReportService (LINQ-звіти)
 │   │   ├── Services/            # Бізнес-логіка (LendingService)
 │   │   └── Storage/             # InMemory, File, Caching, Synchronized, CatalogJson, StoreFactory
@@ -154,18 +156,22 @@ dotnet run --project src/Api --urls http://localhost:5080
 
 | Метод | Шлях | Тіло | Коди |
 |---|---|---|---|
-| GET | `/api/books?page=&pageSize=&search=&author=&sortBy=&desc=` | немає | 200, 400 |
-| GET | `/api/books/{id}` | немає | 200, 404 |
-| GET | `/api/books/editions?page=&pageSize=&search=&sortBy=&desc=` | немає | 200, 400 |
-| GET | `/api/books/editions/{isbn}` | немає | 200, 404 |
-| POST | `/api/books` | `SaveBookRequest` | 201 (+`Location`), 400, 409 |
-| POST | `/api/books/batch?count=` | `SaveBookRequest` | 201, 400, 409 |
-| PUT | `/api/books/{id}` | `UpdateCopyRequest` | 200, 400, 404, 409 |
-| PUT | `/api/books/editions/{isbn}` | `UpdateEditionRequest` | 200, 400, 404 |
-| DELETE | `/api/books/{id}` | немає | 204, 404 |
-| DELETE | `/api/books/isbn/{isbn}` | немає | 204, 404, 409 |
-| POST | `/api/books/{id}/issue` | немає | 200, 404, 409 |
-| POST | `/api/books/{id}/return` | немає | 200, 404, 409 |
+| GET | `/api/v1/books?page=&pageSize=&search=&author=&sortBy=&desc=` | немає | 200, 400 |
+| GET | `/api/v1/books/{id}` | немає | 200, 404 |
+| GET | `/api/v1/books/editions?page=&pageSize=&search=&sortBy=&desc=` | немає | 200, 400 |
+| GET | `/api/v1/books/editions/{isbn}` | немає | 200, 404 |
+| POST | `/api/v1/books` | `SaveBookRequest` | 201 (+`Location`), 400, 409 |
+| POST | `/api/v1/books/batch?count=` | `SaveBookRequest` | 201, 400, 409 |
+| PUT | `/api/v1/books/{id}` | `UpdateCopyRequest` | 200, 400, 404, 409 |
+| PUT | `/api/v1/books/editions/{isbn}` | `UpdateEditionRequest` | 200, 400, 404 |
+| DELETE | `/api/v1/books/{id}` | немає | 204, 404 |
+| DELETE | `/api/v1/books/isbn/{isbn}` | немає | 204, 404, 409 |
+| POST | `/api/v1/books/{id}/issue` | немає | 200, 404, 409 |
+| POST | `/api/v1/books/{id}/return` | немає | 200, 404, 409 |
+
+### Версіонування маршрутів (`/api/v1/...`)
+
+Усі маршрути API мають префікс `/api/v1/`. Зворотно сумісні зміни (додавання нових необов'язкових полів або нових ендпоінтів) залишаються в межах `v1`. У разі несумісної зміни контракту (перейменування/видалення полів, зміна типів або семантики) відкривається нова група маршрутів `/api/v2/...`, тоді як `/api/v1/...` продовжує працювати без змін для існуючих клієнтів протягом періоду міграції.
 
 ### Контракт
 
@@ -256,10 +262,10 @@ dotnet run --project src/Web --urls http://localhost:5090
 
 | Сторінка | Маршрут UI | Виклик Api | Коди відповіді |
 |---|---|---|---|
-| `Books.razor` | `/books` | `GET /api/books`, `POST /api/books/{id}/issue`, `POST /api/books/{id}/return`, `DELETE /api/books/{id}` | 200, 204, 400, 404, 409 |
-| `BookEdit.razor` | `/books/new`, `/books/{Id}` | `GET /api/books/{id}`, `POST /api/books`, `POST /api/books/batch`, `PUT /api/books/{id}` | 200, 201, 400, 404, 409 |
-| `Editions.razor` | `/editions` | `GET /api/books/editions`, `DELETE /api/books/isbn/{isbn}` | 200, 204, 400, 404, 409 |
-| `EditionEdit.razor` | `/editions/{Isbn}` | `GET /api/books/editions/{isbn}`, `PUT /api/books/editions/{isbn}` | 200, 400, 404 |
+| `Books.razor` | `/books` | `GET /api/v1/books`, `POST /api/v1/books/{id}/issue`, `POST /api/v1/books/{id}/return`, `DELETE /api/v1/books/{id}` | 200, 204, 400, 404, 409 |
+| `BookEdit.razor` | `/books/new`, `/books/{Id}` | `GET /api/v1/books/{id}`, `POST /api/v1/books`, `POST /api/v1/books/batch`, `PUT /api/v1/books/{id}` | 200, 201, 400, 404, 409 |
+| `Editions.razor` | `/editions` | `GET /api/v1/books/editions`, `DELETE /api/v1/books/isbn/{isbn}` | 200, 204, 400, 404, 409 |
+| `EditionEdit.razor` | `/editions/{Isbn}` | `GET /api/v1/books/editions/{isbn}`, `PUT /api/v1/books/editions/{isbn}` | 200, 400, 404 |
 
 ### Спільний проєкт `src/Contracts` (плюси та мінуси)
 
@@ -272,10 +278,6 @@ dotnet run --project src/Web --urls http://localhost:5090
 - Пошук, пагінація та сортування виконуються на боці `Api` через query-параметри (`search`, `sortBy`, `desc`, `page`, `pageSize`).
 - Скасування попередніх HTTP-запитів через `CancellationTokenSource` при швидкій навігації або зміні фільтрів (`IDisposable` на сторінках).
 - Обробка збоїв: недоступний `Api`, таймаут, `404` для неіснуючих записів, `400` із відображенням помилок біля відповідних полів форми, `409` із доменним повідомленням.
-
-### Скріншот
-
-> Додайте сюди скріншот сторінки `/books` (після створення запису) та скріншот помилки валідації перед здачею звіту.
 
 ## База даних (EF Core + SQLite)
 
@@ -532,6 +534,7 @@ dotnet test --list-tests
 | | `WriteAtomic_OverwritesExistingFile_AndLeavesNoTmp` | перезапис наявного файлу |
 | | `FileStore_DuplicateId_ThrowsAndKeepsFileUnchanged` | дублікат не змінює файл |
 | `SynchronizedStoreTests` | `ParallelAdds_AreAllStored` | 500 паралельних `Add` дають 500 записів (потокобезпечність) |
+| `ArchitectureTests` | `Core_DoesNotReference_InfrastructureOrWebAssemblies` | рефлексійна перевірка: `Core` не посилається на EF Core, ASP.NET, Scalar або `Infrastructure` |
 
 ### Infrastructure.Tests (EF Core + SQLite)
 
@@ -569,7 +572,7 @@ dotnet test --list-tests
 | | `Post_WrongFieldType_Returns400_NotServerError` | `"year":"abc"` дає 400, а не 500 |
 | | `Post_EmptyBody_Returns400` | порожнє тіло дає 400 |
 | | `Issue_Twice_Returns409_WithProblemDetails` | друга видача дає 409, слова `Exception` у відповіді немає |
-| | `Get_UnknownId_Returns404` | неіснуючий id дає 404 |
+| | `Get_UnknownId_Returns404_WithProblemDetails` | неіснуючий id дає 404 у форматі `ProblemDetails` |
 | | `List_Paging_ReturnsPageAndTotal` | сторінка з двох елементів, `total = 5` |
 | | `List_InvalidPageSize_Returns400` | `pageSize=0` дає 400 |
 | | `Data_Survives_ApplicationRestart` | запис доступний після зупинки й повторного запуску застосунку |

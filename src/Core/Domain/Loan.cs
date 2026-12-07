@@ -1,6 +1,4 @@
-﻿using Core.Dto;
 using Core.Exceptions;
-using System;
 
 namespace Core.Domain;
 
@@ -45,7 +43,7 @@ public sealed class Loan
         if (returnedOn < IssuedOn)
             throw new ArgumentOutOfRangeException(nameof(returnedOn), "Дата повернення не може бути раніше дати видачі");
 
-        ChangeStatus(LoanStatus.Closed); 
+        ChangeStatus(LoanStatus.Closed);
         ReturnedOn = returnedOn;
     }
 

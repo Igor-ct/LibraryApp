@@ -1,6 +1,5 @@
-﻿using Core.Domain;
+using Core.Domain;
 using Core.Exceptions;
-using Xunit;
 
 namespace Core.Tests;
 

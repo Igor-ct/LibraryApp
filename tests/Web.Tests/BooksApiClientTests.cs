@@ -1,7 +1,6 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using Web.Services;
-using Xunit;
 
 namespace Web.Tests;
 
@@ -179,7 +178,7 @@ public class BooksApiClientTests
         var handler = new StubHandler(() => Json(HttpStatusCode.Created,
             """{"id":"C-1","isbn":"978-1","title":"Кобзар","author":null,"year":1840,"isIssued":false}"""));
         var model = Book();
-        model.Author = "   ";   
+        model.Author = "   ";
 
         await Client(handler).CreateAsync(model);
 
@@ -211,7 +210,7 @@ public class BooksApiClientTests
         var result = await Client(handler).UpdateEditionAsync("978-1", model);
 
         Assert.True(result.Ok);
-        Assert.EndsWith("/api/books/editions/978-1", handler.LastUri!.AbsolutePath);
+        Assert.EndsWith("/api/v1/books/editions/978-1", handler.LastUri!.AbsolutePath);
         Assert.Equal("Нова", result.Value!.Title);
     }
 }

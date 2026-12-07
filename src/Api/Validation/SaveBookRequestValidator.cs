@@ -1,5 +1,5 @@
-﻿using LibraryApp.Contracts;
 using FluentValidation;
+using LibraryApp.Contracts;
 
 namespace Api.Validation;
 

@@ -1,5 +1,3 @@
-﻿using System;
-using System.Collections.Generic;
 using Core.Abstractions;
 using Core.Domain;
 using Core.Events;

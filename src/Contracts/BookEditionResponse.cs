@@ -1,4 +1,4 @@
-﻿namespace LibraryApp.Contracts;
+namespace LibraryApp.Contracts;
 
 public sealed record BookEditionResponse(
     string Isbn,

@@ -1,5 +1,5 @@
-﻿using Api;
-using LibraryApp.Contracts;
+using System.Text.Json;
+using Api;
 using Api.Endpoints;
 using Api.Validation;
 using Core.Abstractions;
@@ -7,6 +7,7 @@ using Core.Services;
 using FluentValidation;
 using Infrastructure;
 using Infrastructure.Persistence;
+using LibraryApp.Contracts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -30,6 +31,8 @@ var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:509
 builder.Services.AddCors(o => o.AddPolicy("web",
     p => p.WithOrigins(webOrigin).AllowAnyHeader().AllowAnyMethod()));
 
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddSingleton<IValidator<SaveBookRequest>, SaveBookRequestValidator>();
@@ -38,11 +41,11 @@ builder.Services.AddSingleton<IValidator<UpdateEditionRequest>, UpdateEditionReq
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
 builder.Services.AddScoped<ILibraryStore, EfLibraryStore>();
-builder.Services.AddScoped<LendingService>();   
+builder.Services.AddScoped<LendingService>();
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())           
+if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();

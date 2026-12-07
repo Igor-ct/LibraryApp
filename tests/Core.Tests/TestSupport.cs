@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using Core.Abstractions;
 using Core.Domain;
 using Core.Dto;

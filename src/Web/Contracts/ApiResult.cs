@@ -1,4 +1,4 @@
-﻿namespace Web.Contracts;
+namespace Web.Contracts;
 
 public class ApiResult
 {

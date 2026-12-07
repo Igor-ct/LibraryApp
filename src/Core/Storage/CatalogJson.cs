@@ -1,4 +1,4 @@
-﻿using System.Text.Encodings.Web;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Core.Dto;
 
@@ -11,7 +11,7 @@ public static class CatalogJson
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping 
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     public static void WriteAtomic(string path, IEnumerable<BookDto> items)
@@ -21,7 +21,7 @@ public static class CatalogJson
 
         var tmp = full + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(items.ToList(), Options));
-        File.Move(tmp, full, overwrite: true);  
+        File.Move(tmp, full, overwrite: true);
     }
 
     public static List<BookDto> Read(string path)

@@ -1,6 +1,5 @@
-﻿using Core.Domain;
+using Core.Domain;
 using Core.Reports;
-using Xunit;
 
 namespace Core.Tests;
 
@@ -19,9 +18,9 @@ public class ReportServiceTests
 
 
     [Theory]
-    [InlineData(1990, 0)]   
+    [InlineData(1990, 0)]
     [InlineData(1991, 1)]
-    [InlineData(2005, 1)]   
+    [InlineData(2005, 1)]
     [InlineData(2006, 2)]
     [InlineData(2021, 4)]
     public void OldBooks_UsesStrictlyLessThanThreshold(int threshold, int expected) =>
@@ -142,8 +141,8 @@ public class ReportServiceTests
         var t = ReportService.Totals(Sample());
 
         Assert.Equal(4, t.Items);
-        Assert.Equal(3, t.Available);             
-        Assert.Equal(2008.75, t.AverageYear, 2);  
+        Assert.Equal(3, t.Available);
+        Assert.Equal(2008.75, t.AverageYear, 2);
         Assert.Equal(2020, t.MaxYear);
     }
 
